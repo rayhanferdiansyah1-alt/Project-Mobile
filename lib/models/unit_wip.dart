@@ -1,10 +1,45 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Kategori pembayaran unit. Menentukan jalur: cash tidak melewati
+/// Staf Asuransi, asuransi melewatinya.
+class KategoriUnit {
+  static const cash = 'cash';
+  static const asuransi = 'asuransi';
+
+  /// Dokumen lama (sebelum field kategori ada) dianggap asuransi, karena
+  /// semua unit lama memang memakai alur status SPK.
+  static const fallback = asuransi;
+
+  static String label(String kategori) =>
+      kategori == cash ? 'Cash' : 'Asuransi';
+}
+
+/// Metode asuransi: pelanggan membawa SPK dari asuransi atau tidak.
+class MetodeAsuransi {
+  static const denganSpk = 'dengan_spk';
+  static const tanpaSpk = 'tanpa_spk';
+
+  static String label(String metode) =>
+      metode == denganSpk ? 'Bawa SPK' : 'Tanpa SPK';
+}
+
 class UnitWip {
   final String id; // Firestore document ID
   final String noWO;
   final String tipeKendaraan;
+
+  /// Tanggal + jam masuk dalam satu nilai (jam dipakai juga oleh aging C4).
   final DateTime tanggalMasuk;
+  final String kategori; // KategoriUnit.cash | KategoriUnit.asuransi
+  final String? metodeAsuransi; // MetodeAsuransi.*, null jika kategori cash
+  final String namaPelanggan;
+  final String noTelepon;
+  final String alamat;
+  final String keluhanPelanggan;
+  final String perintahPerbaikan;
+
+  /// Hanya target, tidak mengikat dan tidak ikut perhitungan SMART.
+  final DateTime? targetSelesai;
   final int jumlahPanel; // C1 (Cost)
   final String
   statusSparepart; // 'ready' | 'order_eo' | 'back_order' -> C2 (Benefit)
@@ -21,6 +56,14 @@ class UnitWip {
     required this.noWO,
     required this.tipeKendaraan,
     required this.tanggalMasuk,
+    this.kategori = KategoriUnit.fallback,
+    this.metodeAsuransi,
+    this.namaPelanggan = '',
+    this.noTelepon = '',
+    this.alamat = '',
+    this.keluhanPelanggan = '',
+    this.perintahPerbaikan = '',
+    this.targetSelesai,
     required this.jumlahPanel,
     required this.statusSparepart,
     required this.statusSpkAsuransi,
@@ -31,6 +74,22 @@ class UnitWip {
     required this.createdBy,
     required this.updatedAt,
   });
+
+  bool get isCash => kategori == KategoriUnit.cash;
+  bool get isAsuransi => kategori == KategoriUnit.asuransi;
+
+  /// Status SPK awal saat SA menyimpan unit baru.
+  /// - Asuransi + bawa SPK  -> 'disetujui' (SPK sudah di tangan)
+  /// - Asuransi tanpa SPK   -> 'proses_klaim'
+  /// - Cash                 -> 'proses_klaim' (placeholder; SPK tidak
+  ///   berlaku, penanganan C3 untuk cash dibahas di sisi SMART).
+  static String statusSpkAwal(String kategori, String? metodeAsuransi) {
+    if (kategori == KategoriUnit.asuransi &&
+        metodeAsuransi == MetodeAsuransi.denganSpk) {
+      return 'disetujui';
+    }
+    return 'proses_klaim';
+  }
 
   /// C4 (Benefit): durasi antrean/aging dalam hari, dihitung real-time
   int get agingHari {
@@ -81,6 +140,14 @@ class UnitWip {
       noWO: data['noWO'] as String,
       tipeKendaraan: data['tipeKendaraan'] as String,
       tanggalMasuk: (data['tanggalMasuk'] as Timestamp).toDate(),
+      kategori: (data['kategori'] as String?) ?? KategoriUnit.fallback,
+      metodeAsuransi: data['metodeAsuransi'] as String?,
+      namaPelanggan: (data['namaPelanggan'] as String?) ?? '',
+      noTelepon: (data['noTelepon'] as String?) ?? '',
+      alamat: (data['alamat'] as String?) ?? '',
+      keluhanPelanggan: (data['keluhanPelanggan'] as String?) ?? '',
+      perintahPerbaikan: (data['perintahPerbaikan'] as String?) ?? '',
+      targetSelesai: (data['targetSelesai'] as Timestamp?)?.toDate(),
       jumlahPanel: (data['jumlahPanel'] as num).toInt(),
       statusSparepart: data['statusSparepart'] as String,
       statusSpkAsuransi: data['statusSpkAsuransi'] as String,
@@ -99,6 +166,12 @@ class UnitWip {
       'noWO': noWO,
       'tipeKendaraan': tipeKendaraan,
       'tanggalMasuk': Timestamp.fromDate(tanggalMasuk),
+      'kategori': kategori,
+      'namaPelanggan': namaPelanggan,
+      'noTelepon': noTelepon,
+      'alamat': alamat,
+      'keluhanPelanggan': keluhanPelanggan,
+      'perintahPerbaikan': perintahPerbaikan,
       'jumlahPanel': jumlahPanel,
       'statusSparepart': statusSparepart,
       'statusSpkAsuransi': statusSpkAsuransi,
@@ -107,6 +180,10 @@ class UnitWip {
       'createdBy': createdBy,
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
+    if (metodeAsuransi != null) data['metodeAsuransi'] = metodeAsuransi;
+    if (targetSelesai != null) {
+      data['targetSelesai'] = Timestamp.fromDate(targetSelesai!);
+    }
     if (statusSparepartUpdatedBy != null) {
       data['statusSparepartUpdatedBy'] = statusSparepartUpdatedBy;
     }

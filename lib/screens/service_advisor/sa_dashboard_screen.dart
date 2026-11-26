@@ -118,7 +118,9 @@ class _SaDashboardScreenState extends State<SaDashboardScreen> {
                     .where(
                       (u) =>
                           u.noWO.toLowerCase().contains(q) ||
-                          u.tipeKendaraan.toLowerCase().contains(q),
+                          u.tipeKendaraan.toLowerCase().contains(q) ||
+                          u.namaPelanggan.toLowerCase().contains(q) ||
+                          u.noTelepon.contains(q),
                     )
                     .toList();
 
@@ -156,7 +158,7 @@ class _SaDashboardScreenState extends State<SaDashboardScreen> {
                       icon: Icons.search_off_rounded,
                       title: 'Unit tidak ditemukan',
                       message:
-                          'Coba kata kunci No. WO atau tipe kendaraan lain.',
+                          'Coba kata kunci No. WO, tipe kendaraan, nama pelanggan, atau no. telepon lain.',
                     ),
                   )
                 else

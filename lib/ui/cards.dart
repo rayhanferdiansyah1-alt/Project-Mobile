@@ -364,8 +364,8 @@ class SaUnitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = unit.tanggalMasuk;
-    final tanggal = '${d.day}/${d.month}/${d.year}';
+    final tanggal =
+        '${formatTanggal(unit.tanggalMasuk)} ${formatJam(unit.tanggalMasuk)}';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -417,6 +417,29 @@ class SaUnitCard extends StatelessWidget {
               ),
             ],
           ),
+          if (unit.namaPelanggan.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_outline_rounded,
+                  size: 16,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    unit.noTelepon.isEmpty
+                        ? unit.namaPelanggan
+                        : '${unit.namaPelanggan} · ${unit.noTelepon}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body.copyWith(fontSize: 13.5),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           Container(height: 1, color: AppColors.lineSoft),
           const SizedBox(height: 12),
@@ -450,18 +473,66 @@ class SaUnitCard extends StatelessWidget {
               ),
             ],
           ),
+          if (unit.targetSelesai != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: InfoPair(
+                    label: 'Target selesai',
+                    value: formatTanggal(unit.targetSelesai!),
+                  ),
+                ),
+                const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              _KategoriChip(unit: unit),
               StatusChip.sparepart(unit.statusSparepart, prefix: 'Part '),
-              StatusChip.spk(unit.statusSpkAsuransi, prefix: 'SPK '),
+              // Unit cash tidak memakai SPK asuransi.
+              if (unit.isAsuransi)
+                StatusChip.spk(unit.statusSpkAsuransi, prefix: 'SPK '),
               Text('diisi Partman', style: AppText.caption),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Penanda kategori unit: "Cash" atau "Asuransi · Bawa SPK / Tanpa SPK".
+class _KategoriChip extends StatelessWidget {
+  const _KategoriChip({required this.unit});
+
+  final UnitWip unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final metode = unit.metodeAsuransi;
+    final label = unit.isCash
+        ? KategoriUnit.label(unit.kategori)
+        : metode == null
+        ? KategoriUnit.label(unit.kategori)
+        : '${KategoriUnit.label(unit.kategori)} · ${MetodeAsuransi.label(metode)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.infoBg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: AppText.caption.copyWith(
+          color: AppColors.infoText,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

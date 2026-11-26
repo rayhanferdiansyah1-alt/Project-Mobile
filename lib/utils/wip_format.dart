@@ -93,3 +93,10 @@ String rekomendasiText({
   return '$label: menunggu persetujuan SPK Asuransi '
       '(status ${labelSpk(statusSpkAsuransi)}).';
 }
+
+/// DateTime -> "26/11/2026"
+String formatTanggal(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+/// DateTime -> "14.05"
+String formatJam(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
