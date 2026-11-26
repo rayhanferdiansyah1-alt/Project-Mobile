@@ -497,19 +497,62 @@ class _IconAction extends StatelessWidget {
   }
 }
 
-/// Kartu unit di dashboard Partman. Chip status bisa diketuk langsung
-/// untuk mengubah (tidak ada tombol "Ubah" terpisah).
+/// Kartu unit di dashboard Partman. Hanya status sparepart yang bisa
+/// diketuk untuk diubah; status SPK asuransi tampil sebagai informasi.
 class PartmanUnitCard extends StatelessWidget {
   const PartmanUnitCard({
     super.key,
     required this.unit,
     required this.onUbahSparepart,
-    required this.onUbahSpk,
   });
 
   final UnitWip unit;
   final VoidCallback onUbahSparepart;
+
+  @override
+  Widget build(BuildContext context) {
+    return _RoleStatusCard(
+      unit: unit,
+      sparepartOnTap: onUbahSparepart,
+      spkOnTap: null,
+    );
+  }
+}
+
+/// Kartu unit di dashboard Staf Asuransi. Hanya status SPK asuransi yang
+/// bisa diketuk untuk diubah; status sparepart tampil sebagai informasi.
+class AsuransiUnitCard extends StatelessWidget {
+  const AsuransiUnitCard({
+    super.key,
+    required this.unit,
+    required this.onUbahSpk,
+  });
+
+  final UnitWip unit;
   final VoidCallback onUbahSpk;
+
+  @override
+  Widget build(BuildContext context) {
+    return _RoleStatusCard(
+      unit: unit,
+      sparepartOnTap: null,
+      spkOnTap: onUbahSpk,
+    );
+  }
+}
+
+/// Badan kartu bersama. Chip yang punya `onTap` bisa diubah, sisanya
+/// hanya menampilkan status.
+class _RoleStatusCard extends StatelessWidget {
+  const _RoleStatusCard({
+    required this.unit,
+    required this.sparepartOnTap,
+    required this.spkOnTap,
+  });
+
+  final UnitWip unit;
+  final VoidCallback? sparepartOnTap;
+  final VoidCallback? spkOnTap;
 
   @override
   Widget build(BuildContext context) {
@@ -552,13 +595,13 @@ class PartmanUnitCard extends StatelessWidget {
             label: 'Sparepart',
             chip: StatusChip.sparepart(
               unit.statusSparepart,
-              onTap: onUbahSparepart,
+              onTap: sparepartOnTap,
             ),
           ),
           const SizedBox(height: 10),
           _StatusRow(
             label: 'SPK asuransi',
-            chip: StatusChip.spk(unit.statusSpkAsuransi, onTap: onUbahSpk),
+            chip: StatusChip.spk(unit.statusSpkAsuransi, onTap: spkOnTap),
           ),
         ],
       ),

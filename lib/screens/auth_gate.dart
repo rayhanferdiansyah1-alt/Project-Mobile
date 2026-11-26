@@ -7,6 +7,7 @@ import 'login_screen.dart';
 import 'kepala_bengkel/kb_dashboard_screen.dart';
 import 'partman/partman_dashboard_screen.dart';
 import 'service_advisor/sa_dashboard_screen.dart';
+import 'staf_asuransi/asuransi_dashboard_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -71,6 +72,9 @@ class _SignedInRouterState extends State<_SignedInRouter> {
             break;
           case 'partman':
             page = const PartmanDashboardScreen();
+            break;
+          case 'staf_asuransi':
+            page = const AsuransiDashboardScreen();
             break;
           case 'kepala_bengkel':
             page = const KbDashboardScreen();

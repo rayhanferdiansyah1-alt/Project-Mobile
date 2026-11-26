@@ -311,7 +311,7 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Status sparepart dan SPK asuransi diisi oleh Partman. Nilai awal unit baru: Back Order dan Proses Klaim.',
+                        'Status sparepart diisi oleh Partman dan status SPK asuransi oleh Staf Asuransi. Nilai awal unit baru: Back Order dan Proses Klaim.',
                         style: AppText.caption,
                       ),
                       const SizedBox(height: 28),

@@ -25,13 +25,14 @@ flutter pub add google_fonts
 | `theme/app_effects.dart` | `AppRadius`, `AppMotion`, `AppShadows`, `appCardDecoration()` |
 | `theme/app_theme.dart` | `AppTheme.light()` + transisi halaman |
 | `motion.dart` | `Pressable`, `FadeSlideIn`, `StaggeredFadeIn`, `CountUpText`, `Shake`, `PulsingDot` |
-| `headers.dart` | `AppHeader`, `KbHeader`, `SaHeader`, `PartmanHeader`, `FormHeader`, `DetailHeader`, `AppUserMenu` |
-| `cards.dart` | `PriorityCard`, `SaUnitCard`, `PartmanUnitCard`, `InfoPair` |
+| `headers.dart` | `AppHeader`, `KbHeader`, `SaHeader`, `PartmanHeader`, `AsuransiHeader`, `FormHeader`, `DetailHeader`, `AppUserMenu` |
+| `cards.dart` | `PriorityCard`, `SaUnitCard`, `PartmanUnitCard` (ubah sparepart), `AsuransiUnitCard` (ubah SPK), `InfoPair` |
 | `scoring.dart` | `ScoreRing`, `ScoreSummary`, `TotalScoreCard`, `CriteriaTile` |
 | `forms.dart` | `AppButton`, `CancelSaveButtons`, `WideActionButton`, `AppFab`, `SegmentFilter`, `WipSearchBar`, `FieldBox` |
 | `status.dart` | `StatusChip`, sumber opsi status, pilihan dan editor status bersama |
 | `feedback.dart` | `showAppSnackbar`, `showDeleteConfirmDialog`, `EmptyState`, `SkeletonList`, `PageSkeleton` |
 | `auth.dart` | `LoginHero`, `LoginGreeting`, `FieldLabel`, dekorasi field, `LoginErrorBanner` |
+| `bottom_nav.dart` | `AppBottomNav`, `BottomNavItem` |
 
 ## Palet (60-30-10, terang)
 

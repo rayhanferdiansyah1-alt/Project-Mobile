@@ -330,16 +330,31 @@ class SaHeader extends StatelessWidget {
   }
 }
 
-/// Header dashboard Partman / staf asuransi.
+/// Header dashboard Partman (status sparepart).
 class PartmanHeader extends StatelessWidget {
   const PartmanHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const AppHeader(
-      eyebrow: 'Partman · staf asuransi',
-      title: 'Status unit WIP',
-      subtitle: 'Ketuk status untuk mengubahnya',
+      eyebrow: 'Partman',
+      title: 'Status sparepart',
+      subtitle: 'Ketuk status sparepart untuk mengubahnya',
+      actions: [AppUserMenu()],
+    );
+  }
+}
+
+/// Header dashboard Staf Asuransi (status SPK asuransi).
+class AsuransiHeader extends StatelessWidget {
+  const AsuransiHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppHeader(
+      eyebrow: 'Staf asuransi',
+      title: 'Status SPK asuransi',
+      subtitle: 'Ketuk status SPK untuk mengubahnya',
       actions: [AppUserMenu()],
     );
   }
@@ -410,7 +425,9 @@ class _AppUserMenuState extends State<AppUserMenu> {
       case 'service_advisor':
         return 'Service Advisor';
       case 'partman':
-        return 'Partman / Staf Asuransi';
+        return 'Partman';
+      case 'staf_asuransi':
+        return 'Staf Asuransi';
       case 'kepala_bengkel':
         return 'Kepala Bengkel';
       default:

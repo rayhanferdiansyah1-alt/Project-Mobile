@@ -4,7 +4,6 @@ import '../../models/unit_wip.dart';
 import '../../services/unit_wip_repository.dart';
 import '../../ui/ui.dart';
 import 'widgets/sparepart_update_sheet.dart';
-import 'widgets/spk_update_sheet.dart';
 
 enum _FilterMode { perluUpdate, semua }
 
@@ -23,7 +22,7 @@ class _PartmanDashboardScreenState extends State<PartmanDashboardScreen> {
   late final Stream<List<UnitWip>> _unitStream = _repo.watchUnitWip();
 
   bool _perluUpdate(UnitWip u) {
-    return u.statusSparepart != 'ready' || u.statusSpkAsuransi != 'disetujui';
+    return u.statusSparepart != 'ready';
   }
 
   Future<void> _ubahSparepart(UnitWip unit) async {
@@ -32,11 +31,6 @@ class _PartmanDashboardScreenState extends State<PartmanDashboardScreen> {
       unit: unit,
       repo: _repo,
     );
-    _notifyStatusChanged(changed);
-  }
-
-  Future<void> _ubahSpk(UnitWip unit) async {
-    final changed = await showSpkUpdateSheet(context, unit: unit, repo: _repo);
     _notifyStatusChanged(changed);
   }
 
@@ -129,7 +123,6 @@ class _PartmanDashboardScreenState extends State<PartmanDashboardScreen> {
                             child: PartmanUnitCard(
                               unit: unit,
                               onUbahSparepart: () => _ubahSparepart(unit),
-                              onUbahSpk: () => _ubahSpk(unit),
                             ),
                           ),
                         ),
