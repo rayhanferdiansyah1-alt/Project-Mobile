@@ -515,11 +515,37 @@ class SaUnitCard extends StatelessWidget {
                     ),
                   ],
                 ),
-              StatusChip.sparepart(unit.statusSparepart, prefix: 'Part '),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Chip Part dan SPK selalu sebaris. FittedBox menjaga keduanya
+          // tetap muat (mengecil sedikit) di layar yang sangat sempit.
+          Row(
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: StatusChip.sparepart(
+                    unit.statusSparepart,
+                    prefix: 'Part ',
+                  ),
+                ),
+              ),
               // Unit cash tidak memakai SPK asuransi.
-              if (unit.isAsuransi)
-                StatusChip.spk(unit.statusSpkAsuransi, prefix: 'SPK '),
-              Text('diisi Partman', style: AppText.caption),
+              if (unit.isAsuransi) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: StatusChip.spk(
+                      unit.statusSpkAsuransi,
+                      prefix: 'SPK ',
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ],
@@ -618,10 +644,15 @@ class AsuransiUnitCard extends StatelessWidget {
     super.key,
     required this.unit,
     required this.onUbahSpk,
+    this.onTap,
   });
 
   final UnitWip unit;
   final VoidCallback onUbahSpk;
+
+  /// Ketuk badan kartu untuk membuka detail unit. Ketukan pada chip SPK
+  /// tetap membuka sheet ubah status.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -629,6 +660,7 @@ class AsuransiUnitCard extends StatelessWidget {
       unit: unit,
       sparepartOnTap: null,
       spkOnTap: onUbahSpk,
+      onTap: onTap,
     );
   }
 }
@@ -640,14 +672,28 @@ class _RoleStatusCard extends StatelessWidget {
     required this.unit,
     required this.sparepartOnTap,
     required this.spkOnTap,
+    this.onTap,
   });
 
   final UnitWip unit;
   final VoidCallback? sparepartOnTap;
   final VoidCallback? spkOnTap;
 
+  /// Opsional. Jika null (Partman), kartu tidak bisa diketuk seperti semula.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final card = _buildCard();
+    if (onTap == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: card,
+    );
+  }
+
+  Widget _buildCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: appCardDecoration(shadow: AppShadows.soft),

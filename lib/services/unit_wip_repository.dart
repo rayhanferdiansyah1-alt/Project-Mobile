@@ -75,6 +75,14 @@ class UnitWipRepository {
         );
   }
 
+  /// Pantau satu unit berdasarkan ID dokumen. Emit null jika dokumen
+  /// tidak ada (mis. unit sudah dihapus Service Advisor).
+  Stream<UnitWip?> watchUnit(String unitId) {
+    return _unitWipCol.doc(unitId).snapshots().map(
+      (doc) => doc.exists ? UnitWip.fromFirestore(doc) : null,
+    );
+  }
+
   Stream<List<RankingEntry>> watchHasilRanking() {
     return _hasilRankingCol
         .orderBy('peringkat')

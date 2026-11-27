@@ -131,21 +131,21 @@ const sparepartStatusOptions = <StatusOption>[
 const spkStatusOptions = <StatusOption>[
   StatusOption(
     'disetujui',
-    'Disetujui / Cash',
-    'Surat jaminan / SPK asuransi disetujui atau cash',
+    'Disetujui SPK',
+    'Surat jaminan / SPK asuransi disetujui oleh pihak asuransi',
     5,
     label: 'Disetujui',
   ),
   StatusOption(
     'proses_klaim',
     'Proses Klaim',
-    'Dokumen masih dalam proses pengajuan klaim / approval',
+    'Dokumen masih dalam proses pengajuan klaim asuransi',
     3,
   ),
   StatusOption(
     'bermasalah',
     'Bermasalah',
-    'Dokumen jaminan belum disetujui / bermasalah',
+    'ditolak oleh pihak asuransi',
     1,
   ),
 ];

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/unit_wip.dart';
 import '../../services/unit_wip_repository.dart';
 import '../../ui/ui.dart';
+import 'asuransi_unit_detail_screen.dart';
 import 'widgets/spk_update_sheet.dart';
 
 enum _FilterMode { perluUpdate, semua }
@@ -28,6 +29,15 @@ class _AsuransiDashboardScreenState extends State<AsuransiDashboardScreen> {
   Future<void> _ubahSpk(UnitWip unit) async {
     final changed = await showSpkUpdateSheet(context, unit: unit, repo: _repo);
     _notifyStatusChanged(changed);
+  }
+
+  void _bukaDetail(UnitWip unit) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => AsuransiUnitDetailScreen(unitId: unit.id),
+      ),
+    );
   }
 
   void _notifyStatusChanged(bool? changed) {
@@ -122,6 +132,7 @@ class _AsuransiDashboardScreenState extends State<AsuransiDashboardScreen> {
                             child: AsuransiUnitCard(
                               unit: unit,
                               onUbahSpk: () => _ubahSpk(unit),
+                              onTap: () => _bukaDetail(unit),
                             ),
                           ),
                         ),
