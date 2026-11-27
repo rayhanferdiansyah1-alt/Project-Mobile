@@ -1,8 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
+import '../config/supabase_config.dart';
 import '../logic/smart_calculator.dart';
 import '../models/unit_wip.dart';
 import 'user_role_service.dart';
@@ -128,18 +129,39 @@ class UnitWipRepository {
     await recomputeAndSaveRanking();
   }
 
-  /// Unggah PDF SPK ke Firebase Storage dan kembalikan URL unduhannya.
+  /// Unggah PDF SPK ke Supabase Storage dan kembalikan URL publiknya.
+  /// Hanya file yang disimpan di Supabase; datanya tetap di Firestore.
   Future<String> uploadSpkPdf({
     required Uint8List bytes,
     required String namaFile,
   }) async {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final aman = namaFile.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final ref = FirebaseStorage.instance.ref(
-      'spk/$uid/${DateTime.now().millisecondsSinceEpoch}_$aman',
+    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}_$aman';
+
+    final headers = <String, String>{
+      'apikey': SupabaseConfig.anonKey,
+      'Content-Type': 'application/pdf',
+      'x-upsert': 'false',
+    };
+    // Kunci lama (anon, berbentuk JWT) dikirim juga sebagai Bearer.
+    // Kunci baru (sb_publishable_...) cukup lewat header apikey.
+    if (SupabaseConfig.anonKey.startsWith('eyJ')) {
+      headers['Authorization'] = 'Bearer ${SupabaseConfig.anonKey}';
+    }
+
+    final res = await http.post(
+      Uri.parse(
+        '${SupabaseConfig.url}/storage/v1/object/${SupabaseConfig.bucket}/$path',
+      ),
+      headers: headers,
+      body: bytes,
     );
-    await ref.putData(bytes, SettableMetadata(contentType: 'application/pdf'));
-    return ref.getDownloadURL();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Upload SPK gagal (${res.statusCode}): ${res.body}');
+    }
+    return '${SupabaseConfig.url}/storage/v1/object/public/'
+        '${SupabaseConfig.bucket}/$path';
   }
 
   /// Cek apakah No. WO sudah dipakai unit lain.
