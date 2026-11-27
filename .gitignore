@@ -49,5 +49,19 @@ app.*.map.json
 
 # Rahasia (tambahan): jangan pernah di-commit
 .env
+.env.*
+!.env.example
 serviceAccountKey.json
 *-service-account*.json
+
+# Konfigurasi berisi API key proyek ini
+lib/config/supabase_config.dart
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+
+# Kunci penandatanganan Android
+android/key.properties
+*.jks
+*.keystore
