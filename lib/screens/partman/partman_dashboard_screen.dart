@@ -59,7 +59,9 @@ class _PartmanDashboardScreenState extends State<PartmanDashboardScreen> {
           }
           if (!snapshot.hasData) return const PageSkeleton();
 
-          final allUnits = snapshot.data!;
+          // Unit masuk antrean Partman setelah SPK disetujui (cash dan bawa SPK
+          // sudah disetujui sejak disimpan).
+          final allUnits = snapshot.data!.where((u) => u.masukPartman).toList();
           final perluUpdateCount = allUnits.where(_perluUpdate).length;
           final filtered = _filter == _FilterMode.perluUpdate
               ? allUnits.where(_perluUpdate).toList()
@@ -104,7 +106,7 @@ class _PartmanDashboardScreenState extends State<PartmanDashboardScreen> {
                         : 'Belum ada unit',
                     message: _filter == _FilterMode.perluUpdate
                         ? 'Tidak ada unit yang perlu diperbarui saat ini.'
-                        : 'Unit yang dibuat Service Advisor akan muncul di sini.',
+                        : 'Unit cash, unit bawa SPK, dan unit asuransi yang SPK-nya sudah disetujui akan muncul di sini.',
                   ),
                 )
               else

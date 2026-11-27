@@ -15,6 +15,18 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
+// Paksa semua plugin (termasuk file_picker) dikompilasi dengan API 36,
+// karena flutter_plugin_android_lifecycle mewajibkannya.
+subprojects {
+    afterEvaluate {
+        extensions.findByName("android")?.let { android ->
+            (android as com.android.build.gradle.BaseExtension)
+                .compileSdkVersion(36)
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

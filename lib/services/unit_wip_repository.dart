@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../logic/smart_calculator.dart';
@@ -125,6 +126,20 @@ class UnitWipRepository {
 
     await _unitWipCol.doc(unitId).update(_withServerUpdatedAt(updates));
     await recomputeAndSaveRanking();
+  }
+
+  /// Unggah PDF SPK ke Firebase Storage dan kembalikan URL unduhannya.
+  Future<String> uploadSpkPdf({
+    required Uint8List bytes,
+    required String namaFile,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final aman = namaFile.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final ref = FirebaseStorage.instance.ref(
+      'spk/$uid/${DateTime.now().millisecondsSinceEpoch}_$aman',
+    );
+    await ref.putData(bytes, SettableMetadata(contentType: 'application/pdf'));
+    return ref.getDownloadURL();
   }
 
   /// Cek apakah No. WO sudah dipakai unit lain.

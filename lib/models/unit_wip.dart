@@ -40,6 +40,12 @@ class UnitWip {
 
   /// Hanya target, tidak mengikat dan tidak ikut perhitungan SMART.
   final DateTime? targetSelesai;
+
+  /// PDF SPK dan nomor klaim (hanya untuk kategori asuransi + bawa SPK).
+  final String? spkFileUrl;
+  final String? spkFileName;
+  final String? noClaim;
+
   final int jumlahPanel; // C1 (Cost)
   final String
   statusSparepart; // 'ready' | 'order_eo' | 'back_order' -> C2 (Benefit)
@@ -64,6 +70,9 @@ class UnitWip {
     this.keluhanPelanggan = '',
     this.perintahPerbaikan = '',
     this.targetSelesai,
+    this.spkFileUrl,
+    this.spkFileName,
+    this.noClaim,
     required this.jumlahPanel,
     required this.statusSparepart,
     required this.statusSpkAsuransi,
@@ -81,15 +90,24 @@ class UnitWip {
   /// Status SPK awal saat SA menyimpan unit baru.
   /// - Asuransi + bawa SPK  -> 'disetujui' (SPK sudah di tangan)
   /// - Asuransi tanpa SPK   -> 'proses_klaim'
-  /// - Cash                 -> 'proses_klaim' (placeholder; SPK tidak
-  ///   berlaku, penanganan C3 untuk cash dibahas di sisi SMART).
+  /// - Cash                 -> 'disetujui' (tidak ada SPK yang ditunggu,
+  ///   jadi unit tidak tertahan di syarat "siap dikerjakan")
   static String statusSpkAwal(String kategori, String? metodeAsuransi) {
     if (kategori == KategoriUnit.asuransi &&
-        metodeAsuransi == MetodeAsuransi.denganSpk) {
-      return 'disetujui';
+        metodeAsuransi != MetodeAsuransi.denganSpk) {
+      return 'proses_klaim';
     }
-    return 'proses_klaim';
+    return 'disetujui';
   }
+
+  /// Unit yang ditangani Staf Asuransi: asuransi tanpa SPK (data lama yang
+  /// belum punya metode ikut dihitung di sini).
+  bool get perluStafAsuransi =>
+      isAsuransi && metodeAsuransi != MetodeAsuransi.denganSpk;
+
+  /// Unit masuk antrean Partman setelah SPK disetujui. Cash dan bawa SPK
+  /// sudah 'disetujui' sejak disimpan, jadi langsung masuk.
+  bool get masukPartman => statusSpkAsuransi == 'disetujui';
 
   /// C4 (Benefit): durasi antrean/aging dalam hari, dihitung real-time
   int get agingHari {
@@ -148,6 +166,9 @@ class UnitWip {
       keluhanPelanggan: (data['keluhanPelanggan'] as String?) ?? '',
       perintahPerbaikan: (data['perintahPerbaikan'] as String?) ?? '',
       targetSelesai: (data['targetSelesai'] as Timestamp?)?.toDate(),
+      spkFileUrl: data['spkFileUrl'] as String?,
+      spkFileName: data['spkFileName'] as String?,
+      noClaim: data['noClaim'] as String?,
       jumlahPanel: (data['jumlahPanel'] as num).toInt(),
       statusSparepart: data['statusSparepart'] as String,
       statusSpkAsuransi: data['statusSpkAsuransi'] as String,
@@ -184,6 +205,9 @@ class UnitWip {
     if (targetSelesai != null) {
       data['targetSelesai'] = Timestamp.fromDate(targetSelesai!);
     }
+    if (spkFileUrl != null) data['spkFileUrl'] = spkFileUrl;
+    if (spkFileName != null) data['spkFileName'] = spkFileName;
+    if (noClaim != null) data['noClaim'] = noClaim;
     if (statusSparepartUpdatedBy != null) {
       data['statusSparepartUpdatedBy'] = statusSparepartUpdatedBy;
     }

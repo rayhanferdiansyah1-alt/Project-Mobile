@@ -55,7 +55,10 @@ class _AsuransiDashboardScreenState extends State<AsuransiDashboardScreen> {
           }
           if (!snapshot.hasData) return const PageSkeleton();
 
-          final allUnits = snapshot.data!;
+          // Staf Asuransi hanya menangani unit asuransi tanpa SPK.
+          final allUnits = snapshot.data!
+              .where((u) => u.perluStafAsuransi)
+              .toList();
           final perluUpdateCount = allUnits.where(_perluUpdate).length;
           final filtered = _filter == _FilterMode.perluUpdate
               ? allUnits.where(_perluUpdate).toList()
@@ -100,7 +103,7 @@ class _AsuransiDashboardScreenState extends State<AsuransiDashboardScreen> {
                         : 'Belum ada unit',
                     message: _filter == _FilterMode.perluUpdate
                         ? 'Tidak ada SPK asuransi yang perlu diperbarui saat ini.'
-                        : 'Unit yang dibuat Service Advisor akan muncul di sini.',
+                        : 'Unit asuransi tanpa SPK yang dibuat Service Advisor akan muncul di sini.',
                   ),
                 )
               else

@@ -207,6 +207,23 @@ class _KbUnitDetailScreenState extends State<KbUnitDetailScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 280),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: appCardDecoration(shadow: AppShadows.soft),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Data unit', style: AppText.subheading),
+                            const SizedBox(height: 10),
+                            UnitInfoSection(unit: unit, lengkap: true),
+                          ],
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 26),
                     Text(
                       'Rincian kriteria',

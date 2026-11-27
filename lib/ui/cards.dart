@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/unit_wip.dart';
 import '../services/unit_wip_repository.dart';
+import '../utils/open_url.dart';
 import '../utils/wip_format.dart';
+import 'feedback.dart';
 import 'forms.dart';
 import 'motion.dart';
 import 'scoring.dart';
@@ -184,7 +187,8 @@ class PriorityCard extends StatelessWidget {
               runSpacing: 6,
               children: [
                 StatusChip.sparepart(unit.statusSparepart, prefix: 'Part '),
-                StatusChip.spk(unit.statusSpkAsuransi, prefix: 'SPK '),
+                if (unit.isAsuransi)
+                  StatusChip.spk(unit.statusSpkAsuransi, prefix: 'SPK '),
               ],
             ),
             const SizedBox(height: 14),
@@ -494,6 +498,23 @@ class SaUnitCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _KategoriChip(unit: unit),
+              if (unit.spkFileUrl != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.attach_file_rounded,
+                      size: 14,
+                      color: AppColors.muted,
+                    ),
+                    Text(
+                      unit.noClaim == null || unit.noClaim!.isEmpty
+                          ? 'SPK terlampir'
+                          : 'SPK terlampir · ${unit.noClaim}',
+                      style: AppText.caption,
+                    ),
+                  ],
+                ),
               StatusChip.sparepart(unit.statusSparepart, prefix: 'Part '),
               // Unit cash tidak memakai SPK asuransi.
               if (unit.isAsuransi)
@@ -662,6 +683,10 @@ class _RoleStatusCard extends StatelessWidget {
           const SizedBox(height: 14),
           Container(height: 1, color: AppColors.lineSoft),
           const SizedBox(height: 12),
+          UnitInfoSection(unit: unit),
+          const SizedBox(height: 12),
+          Container(height: 1, color: AppColors.lineSoft),
+          const SizedBox(height: 12),
           _StatusRow(
             label: 'Sparepart',
             chip: StatusChip.sparepart(
@@ -669,11 +694,14 @@ class _RoleStatusCard extends StatelessWidget {
               onTap: sparepartOnTap,
             ),
           ),
-          const SizedBox(height: 10),
-          _StatusRow(
-            label: 'SPK asuransi',
-            chip: StatusChip.spk(unit.statusSpkAsuransi, onTap: spkOnTap),
-          ),
+          // Unit cash tidak memakai SPK asuransi.
+          if (unit.isAsuransi) ...[
+            const SizedBox(height: 10),
+            _StatusRow(
+              label: 'SPK asuransi',
+              chip: StatusChip.spk(unit.statusSpkAsuransi, onTap: spkOnTap),
+            ),
+          ],
         ],
       ),
     );
@@ -694,6 +722,143 @@ class _StatusRow extends StatelessWidget {
         Text(label, style: AppText.bodyMuted),
         chip,
       ],
+    );
+  }
+}
+
+/// Ringkasan data pelanggan dan pekerjaan sebuah unit. Dipakai di kartu
+/// Partman / Staf Asuransi (ringkas) dan detail Kepala Bengkel ([lengkap]).
+class UnitInfoSection extends StatelessWidget {
+  const UnitInfoSection({super.key, required this.unit, this.lengkap = false});
+
+  final UnitWip unit;
+  final bool lengkap;
+
+  Future<void> _bukaPdf(BuildContext context) async {
+    final url = unit.spkFileUrl!;
+    final ok = await bukaTautan(url);
+    if (ok || !context.mounted) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!context.mounted) return;
+    showAppSnackbar(
+      context,
+      'PDF tidak bisa dibuka. Tautan sudah disalin.',
+      kind: SnackKind.error,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxLines = lengkap ? null : 2;
+    final pelanggan = unit.noTelepon.isEmpty
+        ? unit.namaPelanggan
+        : '${unit.namaPelanggan} · ${unit.noTelepon}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _KategoriChip(unit: unit),
+            if (unit.noClaim != null && unit.noClaim!.isNotEmpty)
+              Text('No. claim ${unit.noClaim}', style: AppText.caption),
+          ],
+        ),
+        if (unit.namaPelanggan.isNotEmpty)
+          _InfoLine(
+            icon: Icons.person_outline_rounded,
+            label: 'Pelanggan',
+            value: pelanggan,
+            maxLines: 1,
+          ),
+        if (lengkap && unit.alamat.isNotEmpty)
+          _InfoLine(
+            icon: Icons.place_outlined,
+            label: 'Alamat',
+            value: unit.alamat,
+          ),
+        if (unit.keluhanPelanggan.isNotEmpty)
+          _InfoLine(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: 'Keluhan pelanggan',
+            value: unit.keluhanPelanggan,
+            maxLines: maxLines,
+          ),
+        if (unit.perintahPerbaikan.isNotEmpty)
+          _InfoLine(
+            icon: Icons.build_outlined,
+            label: 'Perintah perbaikan',
+            value: unit.perintahPerbaikan,
+            maxLines: maxLines,
+          ),
+        if (unit.targetSelesai != null)
+          _InfoLine(
+            icon: Icons.event_available_rounded,
+            label: 'Target selesai',
+            value: formatTanggal(unit.targetSelesai!),
+            maxLines: 1,
+          ),
+        if (unit.spkFileUrl != null) ...[
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Buka PDF SPK',
+            icon: Icons.picture_as_pdf_rounded,
+            variant: AppButtonVariant.outline,
+            height: 44,
+            expand: false,
+            onPressed: () => _bukaPdf(context),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.maxLines,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: AppColors.muted),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppText.caption),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  maxLines: maxLines,
+                  overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(fontSize: 13.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

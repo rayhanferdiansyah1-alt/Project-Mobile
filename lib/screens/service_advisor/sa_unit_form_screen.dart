@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,8 @@ class SaUnitFormScreen extends StatefulWidget {
 }
 
 class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
+  static const _maxSpkBytes = 5 * 1024 * 1024; // 5 MB
+
   final _formKey = GlobalKey<FormState>();
   final _repo = UnitWipRepository();
 
@@ -32,6 +35,7 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
   late final TextEditingController _alamatCtrl;
   late final TextEditingController _keluhanCtrl;
   late final TextEditingController _perintahCtrl;
+  late final TextEditingController _noClaimCtrl;
 
   /// Tanggal + jam masuk dalam satu nilai.
   late DateTime _tanggalMasuk;
@@ -39,10 +43,18 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
   late String _kategori;
   late String _metodeAsuransi;
 
+  // Lampiran SPK (hanya dipakai untuk asuransi + bawa SPK).
+  PlatformFile? _spkBaru; // file yang baru dipilih, belum diunggah
+  String? _spkUrlLama; // lampiran yang sudah tersimpan (mode edit)
+  String? _spkNamaLama;
+  bool _spkError = false;
+
   bool _isSaving = false;
 
   bool get _isEditMode => widget.existingUnit != null;
   bool get _isAsuransi => _kategori == KategoriUnit.asuransi;
+  bool get _butuhSpk =>
+      _isAsuransi && _metodeAsuransi == MetodeAsuransi.denganSpk;
 
   @override
   void initState() {
@@ -59,6 +71,7 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     _alamatCtrl = TextEditingController(text: u?.alamat ?? '');
     _keluhanCtrl = TextEditingController(text: u?.keluhanPelanggan ?? '');
     _perintahCtrl = TextEditingController(text: u?.perintahPerbaikan ?? '');
+    _noClaimCtrl = TextEditingController(text: u?.noClaim ?? '');
 
     final now = DateTime.now();
     _tanggalMasuk =
@@ -68,6 +81,8 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     _kategori = u?.kategori ?? KategoriUnit.cash;
     // Default konservatif: tanpa SPK -> status awal "Proses Klaim".
     _metodeAsuransi = u?.metodeAsuransi ?? MetodeAsuransi.tanpaSpk;
+    _spkUrlLama = u?.spkFileUrl;
+    _spkNamaLama = u?.spkFileName;
   }
 
   @override
@@ -81,8 +96,11 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     _alamatCtrl.dispose();
     _keluhanCtrl.dispose();
     _perintahCtrl.dispose();
+    _noClaimCtrl.dispose();
     super.dispose();
   }
+
+  // ---------------------------------------------------------------- pickers
 
   Widget _pickerTheme(BuildContext context, Widget? child) {
     return Theme(
@@ -159,7 +177,8 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     );
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    var initial = _targetSelesai ?? (todayDate.isAfter(first) ? todayDate : first);
+    var initial =
+        _targetSelesai ?? (todayDate.isAfter(first) ? todayDate : first);
     if (initial.isBefore(first)) initial = first;
 
     final picked = await showDatePicker(
@@ -172,8 +191,53 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     if (picked != null) setState(() => _targetSelesai = picked);
   }
 
+  // -------------------------------------------------------------- lampiran
+
+  Future<void> _pilihSpk() async {
+    final hasil = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+      withData: true,
+    );
+    if (hasil == null || hasil.files.isEmpty || !mounted) return;
+
+    final file = hasil.files.single;
+    if (file.bytes == null) {
+      showAppSnackbar(
+        context,
+        'File tidak bisa dibaca. Coba pilih ulang.',
+        kind: SnackKind.error,
+      );
+      return;
+    }
+    if (file.size > _maxSpkBytes) {
+      showAppSnackbar(
+        context,
+        'Ukuran PDF maksimal 5 MB.',
+        kind: SnackKind.error,
+      );
+      return;
+    }
+    setState(() {
+      _spkBaru = file;
+      _spkError = false;
+    });
+  }
+
+  void _hapusSpk() => setState(() {
+    _spkBaru = null;
+    _spkUrlLama = null;
+    _spkNamaLama = null;
+  });
+
+  String _formatUkuran(int bytes) => bytes >= 1024 * 1024
+      ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : '${(bytes / 1024).toStringAsFixed(0)} KB';
+
   String _bersihkanTelepon(String raw) =>
       raw.replaceAll(RegExp(r'[\s\-()]'), '');
+
+  // ----------------------------------------------------------------- simpan
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -193,6 +257,16 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
         );
         return;
       }
+    }
+
+    if (_butuhSpk && _spkBaru == null && _spkUrlLama == null) {
+      setState(() => _spkError = true);
+      showAppSnackbar(
+        context,
+        'Lampirkan PDF SPK untuk unit Bawa SPK.',
+        kind: SnackKind.error,
+      );
+      return;
     }
 
     setState(() => _isSaving = true);
@@ -218,11 +292,36 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
 
       final metode = _isAsuransi ? _metodeAsuransi : null;
       final telepon = _bersihkanTelepon(_teleponCtrl.text);
+      // No. claim hanya disimpan untuk asuransi + bawa SPK.
+      final noClaim = _butuhSpk ? _noClaimCtrl.text.trim() : null;
+
+      // Unggah PDF SPK (hanya asuransi + bawa SPK) setelah semua
+      // pengecekan lolos, supaya tidak ada file yatim karena validasi.
+      String? spkUrl;
+      String? spkNama;
+      if (_butuhSpk) {
+        if (_spkBaru != null) {
+          spkUrl = await _repo.uploadSpkPdf(
+            bytes: _spkBaru!.bytes!,
+            namaFile: _spkBaru!.name,
+          );
+          spkNama = _spkBaru!.name;
+        } else {
+          spkUrl = _spkUrlLama;
+          spkNama = _spkNamaLama;
+        }
+      }
 
       if (_isEditMode) {
-        // Status sparepart & SPK sengaja tidak disentuh di mode edit:
-        // keduanya milik Partman dan Staf Asuransi.
-        await _repo.updateUnitFields(widget.existingUnit!.id, {
+        final lama = widget.existingUnit!;
+        final sudahBawaSpk =
+            lama.isAsuransi && lama.metodeAsuransi == MetodeAsuransi.denganSpk;
+
+        // Status sparepart & SPK sengaja tidak disentuh di mode edit
+        // (milik Partman dan Staf Asuransi), kecuali saat unit beralih ke
+        // Bawa SPK: SPK sudah di tangan, jadi langsung disetujui supaya
+        // unit masuk ke Partman.
+        await _repo.updateUnitFields(lama.id, {
           'noWO': noWO,
           'tipeKendaraan': _tipeCtrl.text.trim(),
           'tanggalMasuk': Timestamp.fromDate(_tanggalMasuk),
@@ -238,6 +337,14 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
               : FieldValue.delete(),
           'jumlahPanel': jumlahPanel,
           'estimasiBiaya': estimasiBiaya,
+          'spkFileUrl': spkUrl ?? FieldValue.delete(),
+          'spkFileName': spkNama ?? FieldValue.delete(),
+          'noClaim': noClaim ?? FieldValue.delete(),
+          // Cash tidak menunggu SPK: unit yang berpindah ke cash dari
+          // asuransi tanpa SPK juga langsung disetujui.
+          if ((_butuhSpk && !sudahBawaSpk) ||
+              (!_isAsuransi && lama.statusSpkAsuransi != 'disetujui'))
+            'statusSpkAsuransi': 'disetujui',
         });
       } else {
         final uid = FirebaseAuth.instance.currentUser!.uid;
@@ -254,6 +361,9 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
           keluhanPelanggan: _keluhanCtrl.text.trim(),
           perintahPerbaikan: _perintahCtrl.text.trim(),
           targetSelesai: target,
+          spkFileUrl: spkUrl,
+          spkFileName: spkNama,
+          noClaim: noClaim,
           jumlahPanel: jumlahPanel,
           statusSparepart: 'back_order',
           statusSpkAsuransi: UnitWip.statusSpkAwal(_kategori, metode),
@@ -309,6 +419,86 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
     );
   }
 
+  Widget _spkUploadField() {
+    final nama = _spkBaru?.name ?? _spkNamaLama;
+    final info = _spkBaru != null
+        ? _formatUkuran(_spkBaru!.size)
+        : (nama != null ? 'Sudah terlampir' : 'Hanya PDF, maksimal 5 MB');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: _pilihSpk,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _spkError ? AppColors.danger : AppColors.line,
+                width: _spkError ? 1.6 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.picture_as_pdf_rounded,
+                  color: AppColors.brand,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nama ?? 'Lampirkan PDF SPK',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.subheading,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(info, style: AppText.caption),
+                    ],
+                  ),
+                ),
+                if (nama != null)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _hapusSpk,
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  )
+                else
+                  const Icon(
+                    Icons.upload_file_rounded,
+                    size: 22,
+                    color: AppColors.muted,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_spkError)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 6),
+            child: Text(
+              'PDF SPK wajib dilampirkan',
+              style: AppText.caption.copyWith(color: AppColors.dangerText),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _kategoriSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,7 +532,10 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
                             SegmentItem(MetodeAsuransi.denganSpk, 'Bawa SPK'),
                             SegmentItem(MetodeAsuransi.tanpaSpk, 'Tanpa SPK'),
                           ],
-                          onChanged: (v) => setState(() => _metodeAsuransi = v),
+                          onChanged: (v) => setState(() {
+                            _metodeAsuransi = v;
+                            _spkError = false;
+                          }),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -350,12 +543,24 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
                         padding: const EdgeInsets.only(left: 4),
                         child: Text(
                           _metodeAsuransi == MetodeAsuransi.denganSpk
-                              ? 'Pelanggan membawa SPK dari asuransi. Status SPK awal: Disetujui.'
-                              : 'Pelanggan belum membawa SPK. Status SPK awal: Proses Klaim, '
-                                    'ditangani Staf Asuransi.',
+                              ? 'Pelanggan membawa SPK. Lampirkan PDF-nya, unit langsung diterima Partman.'
+                              : 'Pelanggan belum membawa SPK. Unit diterima Staf Asuransi untuk mengurus SPK, lalu masuk ke Partman setelah disetujui.',
                           style: AppText.caption,
                         ),
                       ),
+                      if (_metodeAsuransi == MetodeAsuransi.denganSpk) ...[
+                        const SizedBox(height: 12),
+                        _spkUploadField(),
+                        const SizedBox(height: 12),
+                        _textField(
+                          label: 'No. claim',
+                          hint: 'Nomor klaim dari asuransi',
+                          controller: _noClaimCtrl,
+                          capitalization: TextCapitalization.characters,
+                          // Hapus baris di bawah jika No. claim opsional.
+                          validator: (v) => _butuhSpk ? _wajib(v) : null,
+                        ),
+                      ],
                     ],
                   ),
                 )
@@ -531,11 +736,13 @@ class _SaUnitFormScreenState extends State<SaUnitFormScreen> {
   }
 
   String _statusAwalCaption() {
-    final base =
+    const base =
         'Status sparepart diisi oleh Partman dan status SPK asuransi oleh Staf Asuransi.';
-    if (_isEditMode) return '$base Status yang sudah ada tidak diubah dari form ini.';
+    if (_isEditMode) {
+      return '$base Status yang sudah ada tidak diubah dari form ini.';
+    }
     if (!_isAsuransi) {
-      return '$base Unit cash tidak memerlukan SPK asuransi. Nilai awal sparepart: Back Order.';
+      return '$base Unit cash tidak memerlukan SPK asuransi, langsung diterima Partman. Nilai awal sparepart: Back Order.';
     }
     final spk = labelSpk(UnitWip.statusSpkAwal(_kategori, _metodeAsuransi));
     return '$base Nilai awal unit baru: Back Order dan $spk.';
